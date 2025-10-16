@@ -1,0 +1,83 @@
+/* --- Estilos generales --- */
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: #f9f9f9;
+  margin: 20px;
+  line-height: 1.5;
+  color: #333;
+}
+
+h1 {
+  text-align: center;
+  color: #2f5672;
+  margin-bottom: 20px;
+}
+
+h2, h3 {
+  color: #884400;
+  margin-top: 20px;
+}
+
+/* --- Tablas y distribución --- */
+table {
+  width: 100%;
+  border-spacing: 20px;
+}
+
+td {
+  vertical-align: top;
+}
+
+/* --- Botones --- */
+button {
+  background-color: #2f5672;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  margin: 5px 0;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #1d384c;
+}
+
+/* --- Contenedor de discos --- */
+#discosContainer {
+  border: 2px dashed #ccc;
+  padding: 10px;
+  min-height: 100px;
+  background: #fff;
+}
+
+/* --- Información del círculo --- */
+#info {
+  border: 1px solid #ccc;
+  padding: 10px;
+  background: #f0f7ff;
+  border-radius: 6px;
+}
+
+#datos ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+/* --- SVG del plano --- */
+#plano {
+  border: 3px solid #884400;
+  background: #f7ecd6; /* color madera */
+  box-shadow: 4px 4px 8px rgba(0,0,0,0.2);
+}
+
+/* --- Sección de ayuda --- */
+div h3 {
+  margin-top: 30px;
+  color: #2f5672;
+}
+
+ol {
+  padding-left: 20px;
+}

@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Juego: Plano cartesiano y lanzamiento de círculos</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Juego educativo: plano cartesiano y círculos</h1>
+
+  <p>
+    Objetivo: arrastra y lanza círculos sobre el plano para identificar su <strong>centro</strong>, <strong>radio</strong> y su <strong>ecuación general</strong>.
+    El plano simula un tablero de madera con una cuadricula. El origen (0,0) está en el centro.
+  </p>
+
+  <table>
+    <tr>
+      <td valign="top">
+        <!-- Área de herramientas: discos para lanzar -->
+        <h3>Discos (arrastra y suelta)</h3>
+        <div id="discosContainer">
+          <!-- Los discos se crearán con JavaScript -->
+        </div>
+        <p>
+          <button id="btnGenerar">Generar discos</button>
+          <button id="btnLimpiar">Limpiar tablero</button>
+        </p>
+
+        <h3>Información del círculo seleccionado</h3>
+        <div id="info">
+          <p><em>Haz clic en un disco colocado en el plano para ver sus datos.</em></p>
+          <div id="datos">
+            <!-- datos dinámicos -->
+          </div>
+        </div>
+      </td>
+
+      <td>
+        <!-- SVG: plano cartesiano -->
+        <svg id="plano" width="720" height="720" tabindex="0" 
+             xmlns="http://www.w3.org/2000/svg" 
+             aria-label="Plano cartesiano">
+          <!-- fondo (madera simulada con rect) -->
+          <rect x="0" y="0" width="720" height="720" fill="#f7ecd6" stroke="none"></rect>
+          <!-- grid lines -->
+          <!-- se dibujan con JavaScript para facilitar escala -->
+        </svg>
+      </td>
+    </tr>
+  </table>
+  
+  <script>
+  (function(){
+    // Configuración del plano
+    var svg = document.getElementById('plano');
+    var W = svg.clientWidth, H = svg.clientHeight;
+    var unitsPerPixel = 20; // pixeles por unidad (escala): 20 px = 1 unidad
+    var origin = { x: W/2, y: H/2 }; // origen en centro del SVG
+    var gridSpacingPx = unitsPerPixel; // separacion de la cuadricula en px
+    var placedCircles = []; // lista de círculos colocados
+
+    // Dibuja cuadricula, ejes y marcas
+    function dibujarPlano(){
+      // limpiar todo menos el fondo (el rect está al inicio)
+      while (svg.children.length > 1) svg.removeChild(svg.lastChild);
+
+      // grid
+      for (var x = origin.x % gridSpacingPx; x <= W; x += gridSpacingPx) {
+        var line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1', x);
+        line.setAttribute('y1', 0);
+        line.setAttribute('x2', x);
+        line.setAttribute('y2', H);
+        line.setAttribute('stroke', '#ddd');
+        line.setAttribute('stroke-width', '1');
+        svg.appendChild(line);
+      }
+      for (var y = origin.y % gridSpacingPx; y <= H; y += gridSpacingPx) {
+        var line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1', 0);
+        line.setAttribute('y1', y);
+        line.setAttribute('x2', W);
+        line.setAttribute('y2', y);
+        line.setAttribute('stroke', '#ddd');
+        line.setAttribute('stroke-width', '1');
+        svg.appendChild(line);
+      }
+
+      // ejes
+      var ejeX = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ejeX.setAttribute('x1', 0); ejeX.setAttribute('y1', origin.y);
+      ejeX.setAttribute('x2', W); ejeX.setAttribute('y2', origin.y);
+      ejeX.setAttribute('stroke', '#333'); ejeX.setAttribute('stroke-width','2');
+      svg.appendChild(ejeX);
+
+      var ejeY = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ejeY.setAttribute('x1', origin.x); ejeY.setAttribute('y1', 0);
+      ejeY.setAttribute('x2', origin.x); ejeY.setAttribute('y2', H);
+      ejeY.setAttribute('stroke', '#333'); ejeY.setAttribute('stroke-width','2');
+      svg.appendChild(ejeY);
+
+      // marcas de unidades en ejes (cada unidad = unitsPerPixel px)
+      var rango = Math.floor((W/2) / unitsPerPixel);
+      for (var i = -rango; i <= rango; i++) {
+        var tx = origin.x + i*unitsPerPixel;
+        var ty = origin.y + i*unitsPerPixel;
+
+        // marcas eje X
+        var markX = document.createElementNS('http://www.w3.org/2000/svg','line');
+        markX.setAttribute('x1', tx); markX.setAttribute('y1', origin.y - 5);
+        markX.setAttribute('x2', tx); markX.setAttribute('y2', origin.y + 5);
+        markX.setAttribute('stroke','#333'); markX.setAttribute('stroke-width','1');
+        svg.appendChild(markX);
+
+        // etiqueta (evitar repetir etiqueta en (0,0) dos veces)
+        if (i !== 0) {
+          var textX = document.createElementNS('http://www.w3.org/2000/svg','text');
+          textX.setAttribute('x', tx+2); textX.setAttribute('y', origin.y - 8);
+          textX.setAttribute('font-size','12'); textX.textContent = i;
+          svg.appendChild(textX);
+        } else {
+          // etiqueta 0 un poco desplazada
+          var text0 = document.createElementNS('http://www.w3.org/2000/svg','text');
+          text0.setAttribute('x', origin.x+4); text0.setAttribute('y', origin.y - 8);
+          text0.setAttribute('font-size','12'); text0.textContent = '0';
+          svg.appendChild(text0);
+        }
+
+        // marcas eje Y
+        if (i !== 0) {
+          var markY = document.createElementNS('http://www.w3.org/2000/svg','line');
+          markY.setAttribute('x1', origin.x - 5); markY.setAttribute('y1', origin.y + i*unitsPerPixel);
+          markY.setAttribute('x2', origin.x + 5); markY.setAttribute('y2', origin.y + i*unitsPerPixel);
+          markY.setAttribute('stroke','#333'); markY.setAttribute('stroke-width','1');
+          svg.appendChild(markY);
+
+          var textY = document.createElementNS('http://www.w3.org/2000/svg','text');
+          textY.setAttribute('x', origin.x + 6); textY.setAttribute('y', origin.y + i*unitsPerPixel + 4);
+          textY.setAttribute('font-size','12'); textY.textContent = -i; // coordenada cartesiana y invertida
+          svg.appendChild(textY);
+        }
+      }
+    }
+
+    dibujarPlano();
+
+    // Convertir coordenadas SVG (px) a coordenadas cartesianas (u)
+    function pxToCartesian(px) {
+      var cx = (px.x - origin.x) / unitsPerPixel;
+      var cy = (origin.y - px.y) / unitsPerPixel; // invertir Y
+      return { x: cx, y: cy };
+    }
+
+    // Convertir coordenadas cartesianas a px
+    function cartesianToPx(pt) {
+      return { x: origin.x + pt.x * unitsPerPixel, y: origin.y - pt.y * unitsPerPixel };
+    }
+
+    // Generar discos en la parte superior para arrastrar
+    var discosContainer = document.getElementById('discosContainer');
+
+    function crearDiscoHerramienta(id, rPx) {
+      // Representamos cada disco con un pequeño SVG circular para arrastrar
+      var s = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      s.setAttribute('width', rPx*2 + 10);
+      s.setAttribute('height', rPx*2 + 10);
+      s.setAttribute('viewBox', '0 0 '+(rPx*2 + 10)+' '+(rPx*2 + 10));
+      s.setAttribute('data-radius-px', rPx);
+      s.style.margin = '6px';
+      var c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('cx', rPx+5);
+      c.setAttribute('cy', rPx+5);
+      c.setAttribute('r', rPx);
+      c.setAttribute('fill', '#9bbbd4');
+      c.setAttribute('stroke', '#2f5672');
+      c.setAttribute('stroke-width', '2');
+      s.appendChild(c);
+
+      // Hacer arrastrable con eventos nativos del DOM (no HTML5 drag/drop para compatibilidad SVG)
+      s.addEventListener('mousedown', startDragFromPalette);
+      s.setAttribute('data-id', id);
+      return s;
+    }
+
+    function generarDiscos() {
+      discosContainer.innerHTML = '';
+      var radiosPx = [12, 18, 26, 34]; // radios en px (estos son el tamaño del disco físico)
+      for (var i=0;i<radiosPx.length;i++){
+        var d = crearDiscoHerramienta('d'+i, radiosPx[i]);
+        discosContainer.appendChild(d);
+      }
+      // Indicacion
+      var p = document.createElement('p');
+      p.textContent = 'Arrastra uno de los discos y suéltalo sobre el tablero.';
+      discosContainer.appendChild(p);
+    }
+
+    // Drag desde paleta
+    var dragging = null;
+    var dragClone = null;
+    function startDragFromPalette(ev) {
+      ev.preventDefault();
+      var svgElem = ev.currentTarget;
+      var rPx = parseFloat(svgElem.getAttribute('data-radius-px'));
+      // crear clon visible (un circle en el main SVG) para arrastrar
+      dragClone = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      dragClone.setAttribute('r', rPx);
+      dragClone.setAttribute('fill', '#9bbbd4');
+      dragClone.setAttribute('stroke', '#2f5672');
+      dragClone.setAttribute('stroke-width', '2');
+      svg.appendChild(dragClone);
+      dragging = { rPx: rPx };
+      moveDrag(ev);
+      window.addEventListener('mousemove', moveDrag);
+      window.addEventListener('mouseup', dropDrag);
+    }
+
+    function moveDrag(ev) {
+      // Obtener coordenadas relativas al SVG
+      var pt = svg.createSVGPoint();
+      pt.x = ev.clientX; pt.y = ev.clientY;
+      var ctm = svg.getScreenCTM().inverse();
+      var loc = pt.matrixTransform(ctm);
+      dragClone.setAttribute('cx', loc.x);
+      dragClone.setAttribute('cy', loc.y);
+    }
+
+    function dropDrag(ev) {
+      window.removeEventListener('mousemove', moveDrag);
+      window.removeEventListener('mouseup', dropDrag);
+      if (!dragging) return;
+      // posición final
+      var pt = svg.createSVGPoint();
+      pt.x = ev.clientX; pt.y = ev.clientY;
+      var ctm = svg.getScreenCTM().inverse();
+      var loc = pt.matrixTransform(ctm);
+
+      // si está dentro del tablero (margen), creamos un nuevo círculo real en el plano
+      if (loc.x >= 0 && loc.x <= W && loc.y >= 0 && loc.y <= H) {
+        createPlacedCircle(loc.x, loc.y, dragging.rPx);
+      }
+      // limpiar clone
+      svg.removeChild(dragClone);
+      dragClone = null;
+      dragging = null;
+    }
+
+    // Crear círculo colocado y hacerlo interactivo (clic para info, arrastrable para mover)
+    var idCounter = 0;
+    function createPlacedCircle(px, py, rPx) {
+      var c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('cx', px);
+      c.setAttribute('cy', py);
+      c.setAttribute('r', rPx);
+      c.setAttribute('fill', '#ffcc99');
+      c.setAttribute('stroke', '#884400');
+      c.setAttribute('stroke-width', '2');
+      c.setAttribute('data-placed-id', 'placed' + (idCounter++));
+      svg.appendChild(c);
+
+      // guardar referencia
+      placedCircles.push(c);
+
+      // eventos
+      c.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        mostrarInfoCirculo(c);
+      });
+
+      // arrastrar círculos ya colocados (para ajustar)
+      c.addEventListener('mousedown', function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        var target = c;
+        var onMove = function(mv){
+          var pt = svg.createSVGPoint(); pt.x = mv.clientX; pt.y = mv.clientY;
+          var loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+          target.setAttribute('cx', loc.x);
+          target.setAttribute('cy', loc.y);
+        };
+        var onUp = function(){
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    }
+
+    // Mostrar datos del circulo: centro, radio y ecuacion general
+    var datosDiv = document.getElementById('datos');
+    function mostrarInfoCirculo(circ) {
+      var cx = parseFloat(circ.getAttribute('cx'));
+      var cy = parseFloat(circ.getAttribute('cy'));
+      var rPx = parseFloat(circ.getAttribute('r'));
+
+      // convertir a coordenadas cartesianas
+      var cart = pxToCartesian({ x: cx, y: cy });
+      var rUnits = rPx / unitsPerPixel;
+
+      // centro (h,k) -> usados para ecuacion
+      var h = cart.x;
+      var k = cart.y;
+      var r = rUnits;
+
+      // Ecuacion general: x^2 + y^2 + D x + E y + F = 0
+      // D = -2h, E = -2k, F = h^2 + k^2 - r^2
+      var D = -2 * h;
+      var E = -2 * k;
+      var F = h*h + k*k - r*r;
+
+      // Formatear
+      function fmt(n){ return Number(Math.round(n * 1000) / 1000).toFixed(3); }
+
+      datosDiv.innerHTML = '';
+      var ul = document.createElement('ul');
+      var li1 = document.createElement('li');
+      li1.textContent = 'Centro (h, k): (' + fmt(h) + ', ' + fmt(k) + ') unidades.';
+      ul.appendChild(li1);
+      var li2 = document.createElement('li');
+      li2.textContent = 'Radio r: ' + fmt(r) + ' unidades.';
+      ul.appendChild(li2);
+
+      var li3 = document.createElement('li');
+      li3.innerHTML = '<strong>Ecuación estándar:</strong> (x - ' + fmt(h) + ')² + (y - ' + fmt(k) + ')² = ' + fmt(r) + '²';
+      ul.appendChild(li3);
+
+      var li4 = document.createElement('li');
+      li4.innerHTML = '<strong>Ecuación general:</strong> (x - ' + fmt(h) + ')² + (y - ' + fmt(k) + ')² - ' + fmt(r) + '² = 0';
+      ul.appendChild(li4);
+
+
+      // También mostrar ejemplo práctico expandiendo la ecuacion
+      var li5 = document.createElement('li');
+      li5.innerHTML = '<em>Nota:</em> si quieres comprobar, sustituye x e y en la ecuación y verifica que queda 0 (o cercano).';
+      ul.appendChild(li5);
+
+      datosDiv.appendChild(ul);
+    }
+
+    // Click fuera de círculos limpia selecciones
+    svg.addEventListener('click', function(){
+      datosDiv.innerHTML = '<p><em>Haz clic en un disco colocado en el plano para ver sus datos.</em></p>';
+    });
+
+    // Botones
+    document.getElementById('btnGenerar').addEventListener('click', function(){
+      generarDiscos();
+    });
+    document.getElementById('btnLimpiar').addEventListener('click', function(){
+      // eliminar todos los placedCircles del svg
+      placedCircles.forEach(function(c){
+        if (c.parentNode) c.parentNode.removeChild(c);
+      });
+      placedCircles = [];
+      datosDiv.innerHTML = '<p><em>Tablero limpio.</em></p>';
+      dibujarPlano(); // redibujar para refrescar
+    });
+
+    // Inicial
+    generarDiscos();
+
+    // Pequeña ayuda didáctica: descripción sin CSS (en HTML)
+    var ayuda = document.createElement('div');
+    ayuda.innerHTML = '<h3>Cómo usar</h3>' +
+      '<ol>' +
+      '<li>Pulsa <strong>Generar discos</strong> si no ves discos.</li>' +
+      '<li>Arrastra un disco y suelta sobre el tablero (simula lanzarlo sobre un plano de madera).</li>' +
+      '<li>Haz clic en el disco ya colocado para ver su centro, radio y ecuación.</li>' +
+      '<li>Puedes mover un disco ya colocado para practicar con diferentes posiciones.</li>' +
+      '</ol>';
+    document.body.appendChild(ayuda);
+
+    // Nota: si se cambia la escala, hay que recalcular la conversion px<->unidades.
+    // (Opcional) añadir control de escala en futuras versiones.
+  })();
+  </script>
+  <a href="index.html">
+    <button>Volver al inicio</button>
+  </a>
+
+</body>
+</html>
